@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Penggaris Digital</title>
+<style>
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: #0b1120;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #board {
+    display: block;
+    position: fixed; inset: 0;
+    touch-action: none;
+  }
+
+  /* ---------- Panel Kontrol ---------- */
+  #panel {
+    position: fixed;
+    right: 16px; bottom: 16px;
+    width: 268px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    padding: 14px;
+    border-radius: 16px;
+    background: rgba(15, 23, 42, .92);
+    border: 1px solid rgba(148, 163, 184, .18);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 24px 48px -12px rgba(0, 0, 0, .75);
+    color: #e2e8f0;
+    font-size: 13px;
+    z-index: 10;
+    animation: fadeIn .18s ease-out;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  #panel .title {
+    display: flex; align-items: center; gap: 7px;
+    font-weight: 700; font-size: 13px;
+    letter-spacing: .2px;
+    margin-bottom: 12px;
+    color: #f1f5f9;
+  }
+  #panel .title .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #38bdf8;
+    box-shadow: 0 0 10px #38bdf8;
+    animation: pulse 2s infinite;
+    flex-shrink: 0;
+  }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  .hide-btn {
+    margin-left: auto;
+    width: 26px; height: 26px;
+    border: 0;
+    border-radius: 7px;
+    background: rgba(148,163,184,.08);
+    color: #94a3b8;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: .15s;
+    padding: 0;
+    font-family: inherit;
+  }
+  .hide-btn:hover { background: rgba(148,163,184,.18); color: #fff; }
+
+  /* Tombol munculkan panel */
+  .show-btn {
+    position: fixed;
+    right: 16px; bottom: 16px;
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #0ea5e9, #0284c7);
+    color: #fff;
+    border: 0;
+    cursor: pointer;
+    box-shadow: 0 8px 24px -4px rgba(14,165,233,.7),
+                inset 0 1px 0 rgba(255,255,255,.2);
+    z-index: 10;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .15s, box-shadow .15s;
+    animation: popIn .22s cubic-bezier(.34,1.56,.64,1);
+  }
+  .show-btn:hover { transform: scale(1.08); }
+  .show-btn:active { transform: scale(.95); }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(.5); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  .row {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 10px;
+  }
+  .row:last-child { margin-bottom: 0; }
+
+  .lbl {
+    font-size: 11.5px; color: #94a3b8;
+    width: 62px; flex-shrink: 0;
+    letter-spacing: .2px;
+  }
+
+  .divider {
+    height: 1px;
+    margin: 12px 0;
+    background: linear-gradient(to right,
+      transparent, rgba(148,163,184,.18), transparent);
+  }
+
+  .section-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #475569;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  /* Segmented control */
+  .seg {
+    display: flex; flex: 1;
+    background: #0b1120;
+    border: 1px solid #1e293b;
+    border-radius: 9px;
+    padding: 3px;
+    gap: 3px;
+  }
+  .seg button {
+    flex: 1;
+    border: 0; border-radius: 6px;
+    background: transparent;
+    color: #94a3b8;
+    padding: 6px 4px;
+    font-size: 11.5px; font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: .15s;
+  }
+  .seg button.active {
+    background: #0ea5e9;
+    color: #fff;
+    box-shadow: 0 2px 10px -2px #0ea5e9;
+  }
+
+  /* Number input */
+  input[type="number"] {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid #1e293b;
+    background: #0b1120;
+    color: #38bdf8;
+    font-size: 15px;
+    font-weight: 700;
+    font-family: inherit;
+    text-align: center;
+    outline: none;
+    transition: .15s;
+    -moz-appearance: textfield;
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none; margin: 0;
+  }
+  input[type="number"]:focus { border-color: #0ea5e9; }
+
+  .unit-txt {
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 600;
+    width: 20px;
+    flex-shrink: 0;
+  }
+
+  .btns button {
+    flex: 1;
+    padding: 8px;
+    border-radius: 9px;
+    border: 1px solid #1e293b;
+    background: #0b1120;
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: .15s;
+  }
+  .btns button:hover { border-color: #334155; color: #fff; }
+
+  .scale-info {
+    margin-top: 10px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: rgba(56, 189, 248, .06);
+    border: 1px solid rgba(56, 189, 248, .14);
+    font-size: 11px;
+    color: #38bdf8;
+    text-align: center;
+    font-weight: 600;
+    letter-spacing: .2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hint {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(148, 163, 184, .12);
+    font-size: 10.5px;
+    line-height: 1.55;
+    color: #64748b;
+  }
+  .hint b { color: #94a3b8; font-weight: 700; }
+
+  @media (max-width: 480px) {
+    #panel { width: calc(100% - 24px); right: 12px; bottom: 12px; }
+    .show-btn { right: 12px; bottom: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="board"></canvas>
+
+<div id="panel">
+  <div class="title">
+    <span class="dot"></span>
+    <span>Penggaris Digital</span>
+    <button id="btnHidePanel" class="hide-btn" aria-label="Sembunyikan panel">×</button>
+  </div>
+
+  <div class="section-label">Kalibrasi</div>
+
+  <div class="row">
+    <span class="lbl">Satuan</span>
+    <div class="seg" id="unitSeg">
+      <button data-unit="cm" class="active">cm / mm</button>
+      <button data-unit="in">inch</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <span class="lbl">Lebar HP</span>
+    <input type="number" id="widthInput" min="3" max="15" step="0.1" value="6.5">
+    <span class="unit-txt">cm</span>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="section-label">Ukuran Kotak</div>
+
+  <div class="row">
+    <span class="lbl">Lebar</span>
+    <input type="number" id="wInput" min="0.1" step="0.1">
+    <span class="unit-txt" data-size-suffix>cm</span>
+  </div>
+
+  <div class="row">
+    <span class="lbl">Tinggi</span>
+    <input type="number" id="hInput" min="0.1" step="0.1">
+    <span class="unit-txt" data-size-suffix>cm</span>
+  </div>
+
+  <div class="row btns">
+    <button id="btnReset">Reset Kotak</button>
+  </div>
+
+  <div class="scale-info" id="scaleInfo">1 cm ≈ 60.0 px</div>
+
+  <div class="hint">
+    Kotak kini bisa menimpa penggaris. <b>Tarik tengah</b> = pindah, <b>tarik titik</b> = resize. Isi <b>Lebar/Tinggi</b> untuk ukuran presisi.
+  </div>
+</div>
+
+<button id="btnShowPanel" class="show-btn" hidden aria-label="Tampilkan panel">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="3"/>
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+  </svg>
+</button>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ============================================================
+     SETUP
+     ============================================================ */
+  const canvas = document.getElementById('board');
+  const ctx    = canvas.getContext('2d');
+
+  const RULER = 46;    // ketebalan penggaris
+  const EDGE  = 6;     // jarak minimum kotak dari tepi layar
+
+  let W = 0, H = 0, dpr = 1;
+
+  const state = {
+    screenShortCm: 6.5,
+    ppi: 96,
+    unit: 'cm',
+    box: { x: 0, y: 0, w: 0, h: 0 }
+  };
+
+  let drag = null;
+  let hoverHandle = null;
+
+  /* ============================================================
+     SKALA
+     ============================================================ */
+  function recalcPPI() {
+    const shortPx = Math.min(W, H);
+    state.ppi = (shortPx * 2.54) / state.screenShortCm;
+  }
+  const pxPerCm = () => state.ppi / 2.54;
+  const pxPerIn = () => state.ppi;
+  const pxPerUnit = () => state.unit === 'cm' ? pxPerCm() : pxPerIn();
+  const unitLabel = () => state.unit === 'cm' ? 'cm' : 'in';
+
+  /* ============================================================
+     RESIZE
+     ============================================================ */
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+
+    canvas.width  = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.width  = W + 'px';
+    canvas.style.height = H + 'px';
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    recalcPPI();
+  }
+
+  /* ============================================================
+     HELPER
+     ============================================================ */
+  function roundRect(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    if (typeof c.roundRect === 'function') {
+      c.roundRect(x, y, w, h, r);
+      return;
+    }
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y,     x + w, y + h, r);
+    c.arcTo(x + w, y + h, x,     y + h, r);
+    c.arcTo(x,     y + h, x,     y,     r);
+    c.arcTo(x,     y,     x + w, y,     r);
+    c.closePath();
+  }
+
+  const HANDLES = ['nw','n','ne','w','e','sw','s','se'];
+
+  function getHandlePositions(b) {
+    return {
+      nw: [b.x,         b.y],
+      n:  [b.x + b.w/2, b.y],
+      ne: [b.x + b.w,   b.y],
+      w:  [b.x,         b.y + b.h/2],
+      e:  [b.x + b.w,   b.y + b.h/2],
+      sw: [b.x,         b.y + b.h],
+      s:  [b.x + b.w/2, b.y + b.h],
+      se: [b.x + b.w,   b.y + b.h],
+    };
+  }
+
+  function getHandleAt(p) {
+    const hs = getHandlePositions(state.box);
+    const thr = 18;
+    for (const name of HANDLES) {
+      const [hx, hy] = hs[name];
+      if (Math.hypot(p.x - hx, p.y - hy) <= thr) return name;
+    }
+    return null;
+  }
+
+  function isInsideBox(p) {
+    const b = state.box;
+    return p.x >= b.x && p.x <= b.x + b.w &&
+           p.y >= b.y && p.y <= b.y + b.h;
+  }
+
+  function cursorForHandle(name) {
+    return {
+      nw: 'nwse-resize', se: 'nwse-resize',
+      ne: 'nesw-resize', sw: 'nesw-resize',
+      n:  'ns-resize',   s:  'ns-resize',
+      w:  'ew-resize',   e:  'ew-resize',
+    }[name] || 'default';
+  }
+
+  function clampBoxToScreen(b) {
+    const w = Math.min(b.w, W - 2 * EDGE);
+    const h = Math.min(b.h, H - 2 * EDGE);
+    const x = Math.max(EDGE, Math.min(b.x, W - w - EDGE));
+    const y = Math.max(EDGE, Math.min(b.y, H - h - EDGE));
+    return { x, y, w, h };
+  }
+
+  /* ============================================================
+     RENDER
+     ------------------------------------------------------------
+     Urutan: latar → penggaris → sudut → kotak (PALING ATAS).
+     ============================================================ */
+  function render() {
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#0b1120');
+    bg.addColorStop(1, '#0f172a');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    drawTopRuler();
+    drawLeftRuler();
+    drawCorner();
+    drawBox();       // <-- kotak sekarang di atas penggaris
+  }
+
+  /* ---------- Penggaris Atas ---------- */
+  function drawTopRuler() {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, W, RULER);
+
+    const g = ctx.createLinearGradient(0, 0, 0, RULER);
+    g.addColorStop(0, 'rgba(255,255,255,.035)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, RULER);
+
+    const isCm   = state.unit === 'cm';
+    const pxUnit = isCm ? pxPerCm() : pxPerIn();
+    const divs   = isCm ? 10 : 16;
+    const step   = pxUnit / divs;
+
+    const stepsList = [1, 2, 5, 10, 20, 50];
+    let labelEvery = stepsList[stepsList.length - 1];
+    for (const s of stepsList) {
+      if (pxUnit * s >= 30) { labelEvery = s; break; }
+    }
+
+    ctx.font = '10px ui-sans-serif, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.lineWidth = 1;
+
+    const count = Math.ceil(W / step) + 1;
+    for (let i = 0; i < count; i++) {
+      const x = Math.round(i * step) + 0.5;
+      const whole = (i % divs === 0);
+      const value = i / divs;
+
+      let len = isCm ? 7 : 5;
+      if (isCm) {
+        if (i % 5 === 0) len = 14;
+      } else {
+        if (i % 2 === 0) len = 8;
+        if (i % 4 === 0) len = 11;
+        if (i % 8 === 0) len = 15;
+      }
+
+      let labeled = false;
+      if (whole) {
+        if (value % labelEvery === 0) { len = 22; labeled = true; }
+        else { len = 17; }
+      }
+
+      ctx.strokeStyle = labeled ? '#8b9cb5' : '#3f4c63';
+      ctx.beginPath();
+      ctx.moveTo(x, RULER);
+      ctx.lineTo(x, RULER - len);
+      ctx.stroke();
+
+      if (labeled) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(String(value), x, 7);
+      }
+    }
+  }
+
+  /* ---------- Penggaris Kiri ---------- */
+  function drawLeftRuler() {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, RULER, H);
+
+    const isCm   = state.unit === 'cm';
+    const pxUnit = isCm ? pxPerCm() : pxPerIn();
+    const divs   = isCm ? 10 : 16;
+    const step   = pxUnit / divs;
+
+    const stepsList = [1, 2, 5, 10, 20, 50];
+    let labelEvery = stepsList[stepsList.length - 1];
+    for (const s of stepsList) {
+      if (pxUnit * s >= 30) { labelEvery = s; break; }
+    }
+
+    ctx.font = '10px ui-sans-serif, system-ui, sans-serif';
+    ctx.lineWidth = 1;
+
+    const count = Math.ceil(H / step) + 1;
+    for (let i = 0; i < count; i++) {
+      const y = Math.round(i * step) + 0.5;
+      const whole = (i % divs === 0);
+      const value = i / divs;
+
+      let len = isCm ? 7 : 5;
+      if (isCm) {
+        if (i % 5 === 0) len = 14;
+      } else {
+        if (i % 2 === 0) len = 8;
+        if (i % 4 === 0) len = 11;
+        if (i % 8 === 0) len = 15;
+      }
+
+      let labeled = false;
+      if (whole) {
+        if (value % labelEvery === 0) { len = 22; labeled = true; }
+        else { len = 17; }
+      }
+
+      ctx.strokeStyle = labeled ? '#8b9cb5' : '#3f4c63';
+      ctx.beginPath();
+      ctx.moveTo(RULER, y);
+      ctx.lineTo(RULER - len, y);
+      ctx.stroke();
+
+      if (labeled) {
+        ctx.save();
+        ctx.translate(13, y);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(String(value), 0, 0);
+        ctx.restore();
+      }
+    }
+  }
+
+  /* ---------- Sudut ---------- */
+  function drawCorner() {
+    ctx.fillStyle = '#111c2e';
+    ctx.fillRect(0, 0, RULER, RULER);
+
+    ctx.strokeStyle = 'rgba(148,163,184,.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(RULER - 0.5, 0);
+    ctx.lineTo(RULER - 0.5, H);
+    ctx.moveTo(0, RULER - 0.5);
+    ctx.lineTo(W, RULER - 0.5);
+    ctx.stroke();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 11px ui-sans-serif, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(unitLabel(), RULER / 2, RULER / 2 + 1);
+  }
+
+  /* ---------- Kotak Ukur (ON TOP) ---------- */
+  function drawBox() {
+    const { x, y, w, h } = state.box;
+    if (w <= 0 || h <= 0) return;
+
+    // Glow + fill
+    ctx.save();
+    ctx.shadowColor = 'rgba(56,189,248,.35)';
+    ctx.shadowBlur = 26;
+    const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+    grad.addColorStop(0, 'rgba(56,189,248,.13)');
+    grad.addColorStop(1, 'rgba(244,114,182,.13)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+
+    // Border luar
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+
+    // Garis bantu tengah
+    if (w > 40 && h > 40) {
+      ctx.strokeStyle = 'rgba(56,189,248,.22)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x + w / 2, y + 6);
+      ctx.lineTo(x + w / 2, y + h - 6);
+      ctx.moveTo(x + 6, y + h / 2);
+      ctx.lineTo(x + w - 6, y + h / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    drawBoxLabel();
+    drawHandles();
+  }
+
+  function drawBoxLabel() {
+    const { x, y, w, h } = state.box;
+    const wCm = w / pxPerCm(), hCm = h / pxPerCm();
+    const wIn = w / pxPerIn(), hIn = h / pxPerIn();
+
+    const line1 = `${wCm.toFixed(2)} × ${hCm.toFixed(2)} cm`;
+    const line2 = `${wIn.toFixed(2)} × ${hIn.toFixed(2)} in`;
+
+    ctx.font = '700 14px ui-sans-serif, system-ui, sans-serif';
+    const tw1 = ctx.measureText(line1).width;
+    ctx.font = '500 11px ui-sans-serif, system-ui, sans-serif';
+    const tw2 = ctx.measureText(line2).width;
+
+    const bw = Math.max(tw1, tw2) + 24;
+    const bh = 44;
+
+    let bx = x + w / 2 - bw / 2;
+    let by = y + h / 2 - bh / 2;
+
+    // Jika kotak terlalu kecil, pindahkan label ke luar kotak
+    if (bw > w - 12 || bh > h - 12) {
+      by = y - bh - 10;
+      if (by < RULER + 4) by = y + h + 10;         // coba di bawah
+      if (by + bh > H - 4) by = y + h / 2 - bh / 2; // fallback: tengah
+    }
+
+    // Clamp label agar tetap di layar
+    bx = Math.max(4, Math.min(bx, W - bw - 4));
+    by = Math.max(RULER + 4, Math.min(by, H - bh - 4));
+
+    // Shadow
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.6)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 3;
+    roundRect(ctx, bx, by, bw, bh, 10);
+    ctx.fillStyle = 'rgba(15,23,42,.96)';
+    ctx.fill();
+    ctx.restore();
+
+    // Border
+    ctx.strokeStyle = 'rgba(56,189,248,.5)';
+    ctx.lineWidth = 1;
+    roundRect(ctx, bx, by, bw, bh, 10);
+    ctx.stroke();
+
+    // Text
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '700 14px ui-sans-serif, system-ui, sans-serif';
+    ctx.fillText(line1, bx + bw / 2, by + 15);
+
+    ctx.fillStyle = '#7f8ea3';
+    ctx.font = '500 11px ui-sans-serif, system-ui, sans-serif';
+    ctx.fillText(line2, bx + bw / 2, by + 31);
+  }
+
+  function drawHandles() {
+    const hs = getHandlePositions(state.box);
+    const activeName = drag && drag.type === 'resize' ? drag.handle : null;
+
+    HANDLES.forEach((name) => {
+      const [hx, hy] = hs[name];
+      const isCorner = name.length === 2;
+      const active = name === activeName;
+      const hover = name === hoverHandle;
+      const r = (isCorner ? 7 : 5) * (active ? 1.35 : hover ? 1.15 : 1);
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,.7)';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(hx, hy, r, 0, Math.PI * 2);
+      ctx.fillStyle = active ? '#f472b6'
+                    : hover  ? '#7dd3fc'
+                    : (isCorner ? '#38bdf8' : '#e2e8f0');
+      ctx.fill();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(hx, hy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = '#0b1120';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+  }
+
+  /* ============================================================
+     RESIZE / MOVE KOTAK
+     ============================================================ */
+  function resizeBox(orig, handle, p) {
+    const minSize = 30;
+    let { x, y, w, h } = orig;
+    const right  = x + w;
+    const bottom = y + h;
+
+    if (handle.includes('w')) {
+      const nx = Math.max(EDGE, Math.min(p.x, right - minSize));
+      x = nx;
+      w = right - nx;
+    }
+    if (handle.includes('e')) {
+      const nr = Math.max(x + minSize, Math.min(p.x, W - EDGE));
+      w = nr - x;
+    }
+    if (handle.includes('n')) {
+      const ny = Math.max(EDGE, Math.min(p.y, bottom - minSize));
+      y = ny;
+      h = bottom - ny;
+    }
+    if (handle.includes('s')) {
+      const nb = Math.max(y + minSize, Math.min(p.y, H - EDGE));
+      h = nb - y;
+    }
+    return { x, y, w, h };
+  }
+
+  /* ============================================================
+     INTERAKSI
+     ============================================================ */
+  function pointerPos(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    // Blur input agar nilai tidak "nyangkut" saat drag
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+      document.activeElement.blur();
+    }
+
+    const p = pointerPos(e);
+    const handle = getHandleAt(p);
+
+    if (handle) {
+      drag = { type: 'resize', handle, box: { ...state.box } };
+    } else if (isInsideBox(p)) {
+      drag = { type: 'move', start: p, box: { ...state.box } };
+    } else {
+      return;
+    }
+
+    canvas.setPointerCapture(e.pointerId);
+    render();
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const p = pointerPos(e);
+
+    if (!drag) {
+      const handle = getHandleAt(p);
+      if (handle) {
+        canvas.style.cursor = cursorForHandle(handle);
+      } else if (isInsideBox(p)) {
+        canvas.style.cursor = 'move';
+      } else {
+        canvas.style.cursor = 'default';
+      }
+
+      if (handle !== hoverHandle) {
+        hoverHandle = handle;
+        render();
+      }
+      return;
+    }
+
+    if (drag.type === 'resize') {
+      state.box = resizeBox(drag.box, drag.handle, p);
+    } else if (drag.type === 'move') {
+      let nx = drag.box.x + (p.x - drag.start.x);
+      let ny = drag.box.y + (p.y - drag.start.y);
+      nx = Math.max(EDGE, Math.min(nx, W - EDGE - drag.box.w));
+      ny = Math.max(EDGE, Math.min(ny, H - EDGE - drag.box.h));
+      state.box = { ...drag.box, x: nx, y: ny };
+    }
+
+    syncSizeInputs();  // update input secara live (kecuali yang sedang difokus)
+    render();
+  });
+
+  function endDrag() {
+    if (!drag) return;
+    drag = null;
+    syncSizeInputs();
+    render();
+  }
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  /* ============================================================
+     PANEL KONTROL
+     ============================================================ */
+  const panel       = document.getElementById('panel');
+  const btnHide     = document.getElementById('btnHidePanel');
+  const btnShow     = document.getElementById('btnShowPanel');
+  const widthInput  = document.getElementById('widthInput');
+  const wInput      = document.getElementById('wInput');
+  const hInput      = document.getElementById('hInput');
+  const scaleInfo   = document.getElementById('scaleInfo');
+
+  btnHide.addEventListener('click', () => {
+    panel.style.display = 'none';
+    btnShow.hidden = false;
+  });
+
+  btnShow.addEventListener('click', () => {
+    panel.style.display = '';
+    panel.style.animation = 'none';
+    void panel.offsetWidth;
+    panel.style.animation = '';
+    btnShow.hidden = true;
+  });
+
+  function updateScaleInfo() {
+    scaleInfo.textContent =
+      `1 cm ≈ ${pxPerCm().toFixed(1)} px · 1 in ≈ ${state.ppi.toFixed(1)} px`;
+  }
+
+  /* ---- Sinkronisasi input ukuran dari state.box ---- */
+  function syncSizeInputs() {
+    const ppu = pxPerUnit();
+    if (document.activeElement !== wInput) {
+      wInput.value = (state.box.w / ppu).toFixed(2);
+    }
+    if (document.activeElement !== hInput) {
+      hInput.value = (state.box.h / ppu).toFixed(2);
+    }
+    document.querySelectorAll('[data-size-suffix]').forEach((el) => {
+      el.textContent = unitLabel();
+    });
+  }
+
+  /* ---- Lebar/Tinggi → state.box ---- */
+  function applySizeFromInput(axis) {
+    const ppu = pxPerUnit();
+    const maxW = W - 2 * EDGE;
+    const maxH = H - 2 * EDGE;
+
+    if (axis === 'w') {
+      const v = parseFloat(wInput.value);
+      if (!isFinite(v) || v <= 0) return;
+      const newW = Math.max(20, Math.min(v * ppu, maxW));
+      let newX = state.box.x;
+      if (newX + newW > W - EDGE) newX = Math.max(EDGE, W - EDGE - newW);
+      state.box = { ...state.box, x: newX, w: newW };
+    } else {
+      const v = parseFloat(hInput.value);
+      if (!isFinite(v) || v <= 0) return;
+      const newH = Math.max(20, Math.min(v * ppu, maxH));
+      let newY = state.box.y;
+      if (newY + newH > H - EDGE) newY = Math.max(EDGE, H - EDGE - newH);
+      state.box = { ...state.box, y: newY, h: newH };
+    }
+    render();
+  }
+
+  wInput.addEventListener('input', () => applySizeFromInput('w'));
+  hInput.addEventListener('input', () => applySizeFromInput('h'));
+
+  // Commit format saat blur
+  wInput.addEventListener('blur', () => {
+    let v = parseFloat(wInput.value);
+    if (!isFinite(v) || v <= 0) v = state.box.w / pxPerUnit();
+    wInput.value = v.toFixed(2);
+  });
+  hInput.addEventListener('blur', () => {
+    let v = parseFloat(hInput.value);
+    if (!isFinite(v) || v <= 0) v = state.box.h / pxPerUnit();
+    hInput.value = v.toFixed(2);
+  });
+
+  /* ---- Satuan ---- */
+  document.querySelectorAll('#unitSeg button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.unit = btn.dataset.unit;
+      document.querySelectorAll('#unitSeg button')
+        .forEach((b) => b.classList.toggle('active', b === btn));
+      syncSizeInputs();
+      render();
+    });
+  });
+
+  /* ---- Kalibrasi Lebar HP ---- */
+  function applyCalibration(newCm) {
+    // Simpan ukuran fisik (cm) kotak saat ini
+    const oldPpuCm = pxPerCm();
+    const wCm = state.box.w / oldPpuCm;
+    const hCm = state.box.h / oldPpuCm;
+
+    state.screenShortCm = newCm;
+    recalcPPI();
+
+    // Kembalikan ukuran fisik → piksel baru, clamp ke layar
+    const newPpuCm = pxPerCm();
+    state.box.w = Math.min(wCm * newPpuCm, W - 2 * EDGE);
+    state.box.h = Math.min(hCm * newPpuCm, H - 2 * EDGE);
+
+    // Clamp posisi
+    state.box.x = Math.max(EDGE, Math.min(state.box.x, W - EDGE - state.box.w));
+    state.box.y = Math.max(EDGE, Math.min(state.box.y, H - EDGE - state.box.h));
+
+    updateScaleInfo();
+    syncSizeInputs();
+    render();
+  }
+
+  widthInput.addEventListener('input', () => {
+    const v = parseFloat(widthInput.value);
+    if (isNaN(v) || v < 2 || v > 20) return;
+    applyCalibration(v);
+  });
+
+  widthInput.addEventListener('blur', () => {
+    let v = parseFloat(widthInput.value);
+    if (isNaN(v)) v = state.screenShortCm;
+    v = Math.max(3, Math.min(15, v));
+    widthInput.value = v;
+    applyCalibration(v);
+  });
+
+  /* ---- Reset ---- */
+  document.getElementById('btnReset').addEventListener('click', () => {
+    resetBox();
+    syncSizeInputs();
+    render();
+  });
+
+  /* ============================================================
+     RESET / INIT BOX
+     ============================================================ */
+  function resetBox() {
+    const ppu = pxPerCm();
+    const wCm = 6, hCm = 4;
+    const w = Math.min(wCm * ppu, W * 0.7, W - 2 * EDGE);
+    const h = Math.min(hCm * ppu, H * 0.4, H - 2 * EDGE);
+    state.box = {
+      x: (W - w) / 2,
+      y: Math.max(RULER + 10, (H - h) / 2),
+      w, h
+    };
+  }
+
+  /* ============================================================
+     INIT
+     ============================================================ */
+  function init() {
+    resize();
+    resetBox();
+    updateScaleInfo();
+    syncSizeInputs();
+    render();
+  }
+
+  window.addEventListener('resize', () => {
+    resize();
+    state.box = clampBoxToScreen(state.box);
+    updateScaleInfo();
+    syncSizeInputs();
+    render();
+  });
+
+  init();
+})();
+</script>
+</body>
+</html>
